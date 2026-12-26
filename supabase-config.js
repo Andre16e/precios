@@ -1,4 +1,4 @@
 window.APP_SUPABASE = {
-  url: 'https://TU-PROYECTO.supabase.co',
-  anonKey: 'TU_ANON_PUBLIC_KEY'
+  url: 'https://otausqiaxigvvladrjdg.supabase.co',
+  anonKey: 'https://otausqiaxigvvladrjdg.supabase.co/rest/v1/'
 };
