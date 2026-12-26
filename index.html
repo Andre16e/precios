@@ -1,384 +1,768 @@
+```html
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Verificador de Precios BCV</title>
+    <!-- Librería de escáner de códigos de barras (carga segura) -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
     <style>
+        /* =========================================================
+           ESTILOS 100% INTEGRADOS (SIN FRAMEWORKS EXTERNOS)
+           ========================================================= */
         :root {
-            --bg-page: #e2e8f0; --bg-app: #f8fafc; --card-bg: #ffffff;
-            --text-main: #0f172a; --text-muted: #64748b; --border-color: #e2e8f0;
-            --navy-dark: #0f172a; --navy-blue: #1e3a8a; --primary: #2563eb;
-            --emerald: #059669; --radius: 16px;
+            --bg-page: #e2e8f0;
+            --bg-app: #f8fafc;
+            --card-bg: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --navy-dark: #0f172a;
+            --navy-blue: #1e3a8a;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --emerald: #059669;
+            --emerald-light: #d1fae5;
+            --emerald-dark: #047857;
+            --amber: #d97706;
+            --amber-bg: #fef3c7;
+            --amber-text: #92400e;
+            --danger: #dc2626;
+            --danger-bg: #fee2e2;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+            --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.1);
+            --radius: 16px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg-page); color: var(--text-main); min-height: 100vh; display: flex; justify-content: center; }
-        .app-shell { width: 100%; max-width: 480px; min-height: 100vh; background: var(--bg-app); display: flex; flex-direction: column; }
-        .app-header { position: sticky; top: 0; z-index: 40; background: linear-gradient(135deg, var(--navy-dark), var(--navy-blue)); color: #fff; padding: 14px 16px 12px; }
-        .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
-        .rate-box { text-align: right; }
-        .rate-value { font-size: 16px; font-weight: 800; color: #fcd34d; display: block; }
-        .rate-form { display: flex; gap: 6px; background: rgba(255,255,255,0.12); padding: 6px; border-radius: 12px; }
-        .rate-input { width: 100%; border: none; border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 700; }
-        .btn { border: none; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
-        .btn-gold { background: #fbbf24; color: #0f172a; }
-        .btn-green { background: #10b981; color: #fff; }
-        .btn-blue { background: var(--primary); color: #fff; }
-        .btn-light { background: rgba(255,255,255,0.18); color: #fff; }
-        .btn-ghost { background: #e2e8f0; color: var(--text-main); }
-        .btn-danger { background: #fee2e2; color: #dc2626; }
-        .app-main { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-        .card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius); padding: 15px; }
-        .btn-scan { width: 100%; border: none; border-radius: 14px; padding: 15px; background: #2563eb; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; }
-        .scanner-panel { display: none; margin-top: 10px; background: #0f172a; border-radius: 12px; padding: 8px; }
-        .scanner-panel.visible { display: block; }
-        .search-wrap { position: relative; }
-        .search-input { width: 100%; border: 2px solid var(--border-color); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
-        .dropdown { display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30; background: #fff; border: 1px solid var(--border-color); border-radius: 12px; max-height: 220px; overflow-y: auto; }
-        .dropdown.visible { display: block; }
-        .dropdown-item { width: 100%; border: none; border-bottom: 1px solid #f1f5f9; background: #fff; padding: 10px 12px; text-align: left; cursor: pointer; display: flex; justify-content: space-between; }
-        .result-card { border: 2px solid #bfdbfe; background: #f0f9ff; text-align: center; }
-        .result-name { font-size: 20px; font-weight: 800; }
-        .result-code { font-size: 12px; color: var(--text-muted); font-family: monospace; margin-bottom: 10px; }
-        .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-        .price-box { background: #fff; border: 1px solid var(--border-color); border-radius: 12px; padding: 12px; }
-        .price-usd { font-size: 24px; font-weight: 900; color: var(--emerald); }
-        .price-bs { font-size: 20px; font-weight: 900; color: #1d4ed8; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-        .chip { border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
-        .admin-box { border: 2px solid #059669; background: #f0fdf4; }
-        .field { margin-bottom: 10px; }
-        .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
-        .field input { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; font-size: 14px; background: #fff; }
-        .row { display: flex; gap: 8px; align-items: center; }
-        .inv-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid #dcfce7; font-size: 13px; }
-        .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px; }
-        .modal-backdrop.open { display: flex; }
-        .modal-card { width: 100%; max-width: 380px; background: #fff; border-radius: 16px; padding: 18px; }
-        .hidden { display: none !important; }
-    </style>
-</head>
-<body>
-<div class="app-shell">
-    <header class="app-header">
-        <div class="header-top">
-            <div>
-                <h1>Precios BCV</h1>
-                <small id="adminStatus" style="color:#a7f3d0;display:none;">Admin activo</small>
-            </div>
-            <div class="row">
-                <button id="openLoginBtn" class="btn btn-light" type="button">Iniciar sesión</button>
-                <button id="logoutBtn" class="btn btn-light hidden" type="button">Salir</button>
-                <div class="rate-box">
-                    <span id="headerRateValue" class="rate-value">Bs. 0,00</span>
-                    <small id="rateTimestamp" style="color:#cbd5e1;">Sin actualizar</small>
-                </div>
-            </div>
-        </div>
-        <form id="rateForm" class="rate-form">
-            <input id="rateInput" class="rate-input" type="number" step="0.01" min="0.01" inputmode="decimal" required>
-            <button type="submit" class="btn btn-gold">Guardar</button>
-            <button type="button" id="syncBcvBtn" class="btn btn-green">BCV</button>
-        </form>
-    </header>
 
-    <main class="app-main">
-        <section id="adminSection" class="card admin-box hidden">
-            <h3 style="margin-bottom:10px;">Editar catálogo en la nube</h3>
-            <div id="adminReader" class="scanner-panel"></div>
-            <form id="prodForm">
-                <div class="field">
-                    <label for="prodCode">Código de barras</label>
-                    <div class="row">
-                        <input id="prodCode" type="text" required placeholder="7591000100101">
-                        <button id="adminScanBtn" class="btn btn-ghost" type="button">Leer</button>
-                    </div>
-                </div>
-                <div class="field"><label for="prodName">Nombre</label><input id="prodName" type="text" required placeholder="Harina PAN 1kg"></div>
-                <div class="field"><label for="prodPrice">Precio USD</label><input id="prodPrice" type="number" step="0.01" min="0.01" required placeholder="1.25"></div>
-                <div class="row">
-                    <button class="btn btn-green" style="flex:1;" type="submit">Guardar en nube</button>
-                    <button id="clearProdBtn" class="btn btn-ghost" type="button">Limpiar</button>
-                </div>
-            </form>
-            <div id="adminMsg" style="font-size:12px;font-weight:700;color:#047857;margin-top:8px;"></div>
-            <div id="invList" style="margin-top:10px;"></div>
-        </section>
-
-        <section class="card">
-            <button id="toggleScannerBtn" class="btn-scan" type="button">Escanear Código de Barras</button>
-            <div id="scannerPanel" class="scanner-panel"><div id="reader"></div></div>
-        </section>
-
-        <section class="card">
-            <div class="row" style="justify-content:space-between;margin-bottom:8px;">
-                <strong>Buscar por código o nombre</strong>
-                <button id="refreshBtn" class="btn btn-ghost" type="button">Actualizar nube</button>
-            </div>
-            <div class="search-wrap">
-                <input id="searchInput" class="search-input" type="text" placeholder="Ej. 7591000100101 o Harina" autocomplete="off">
-                <div id="searchDropdown" class="dropdown"></div>
-            </div>
-        </section>
-
-        <section class="card result-card">
-            <div id="resultName" class="result-name">Cargando...</div>
-            <div id="resultCode" class="result-code"></div>
-            <div class="price-grid">
-                <div class="price-box"><div>USD</div><div id="resultUsd" class="price-usd">$ 0.00</div></div>
-                <div class="price-box"><div>Bolívares</div><div id="resultBs" class="price-bs">Bs. 0,00</div></div>
-            </div>
-        </section>
-
-        <section class="card">
-            <strong style="display:block;margin-bottom:8px;font-size:12px;color:#64748b;">ACCESO RÁPIDO</strong>
-            <div id="quickChips" class="chips"></div>
-        </section>
-    </main>
-</div>
-
-<div id="loginModal" class="modal-backdrop">
-    <div class="modal-card">
-        <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-            <h3>Acceso Admin (JSONBin)</h3>
-            <button id="closeLoginBtn" class="btn btn-ghost" type="button">✕</button>
-        </div>
-        <form id="loginForm">
-            <div class="field"><label for="binIdInput">Bin ID</label><input id="binIdInput" type="text" required placeholder="Ej. 67a1b2c3..."></div>
-            <div class="field"><label for="masterKeyInput">X-Master-Key</label><input id="masterKeyInput" type="password" required placeholder="Clave secreta de escritura"></div>
-            <button class="btn btn-blue" style="width:100%;" type="submit">Entrar y editar</button>
-        </form>
-        <div id="loginError" style="font-size:12px;color:#dc2626;font-weight:700;margin-top:8px;"></div>
-    </div>
-</div>
-
-<script>
-(function () {
-    'use strict';
-    // Configura aquí tu Bin ID público de lectura para que los demás celulares vean los precios sin clave
-    const DEFAULT_BIN_ID = 'PON_AQUI_TU_BIN_ID';
-    const KEY_STORAGE = 'vpbcv_jsonbin_admin_v1';
-    const RATE_STORAGE = 'vpbcv_rate_v1';
-    const CACHE_STORAGE = 'vpbcv_cache_v1';
-
-    let products = [], exchangeRate = 52.50, currentProduct = null;
-    let adminCreds = null, scanner = null, isScanning = false, adminScanner = null, isAdminScanning = false;
-
-    const fmtUsd = v => '$ ' + Number(v).toFixed(2);
-    const fmtBs = v => 'Bs. ' + Number(v).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-
-    function renderProduct(p) {
-        currentProduct = p;
-        document.getElementById('resultName').textContent = p.name;
-        document.getElementById('resultCode').textContent = p.code;
-        document.getElementById('resultUsd').textContent = fmtUsd(p.priceUsd);
-        document.getElementById('resultBs').textContent = fmtBs(p.priceUsd * exchangeRate);
-    }
-
-    function renderChips() {
-        document.getElementById('quickChips').innerHTML = products.slice(0, 6).map(p =>
-            `<button type="button" class="chip" data-code="${esc(p.code)}">${esc(p.name)}</button>`
-        ).join('');
-    }
-
-    function renderAdminList() {
-        document.getElementById('invList').innerHTML = products.map(p => `
-            <div class="inv-item">
-                <div><strong>${esc(p.name)}</strong><br><small>${esc(p.code)} · ${fmtUsd(p.priceUsd)}</small></div>
-                <div class="row">
-                    <button class="btn btn-ghost" data-edit="${esc(p.code)}">Editar</button>
-                    <button class="btn btn-danger" data-del="${esc(p.code)}">Borrar</button>
-                </div>
-            </div>
-        `).join('');
-    }
-
-    function applyAdminUI(creds) {
-        adminCreds = creds;
-        if (creds) localStorage.setItem(KEY_STORAGE, JSON.stringify(creds));
-        else localStorage.removeItem(KEY_STORAGE);
-        const logged = Boolean(creds?.binId && creds?.masterKey);
-        document.getElementById('openLoginBtn').classList.toggle('hidden', logged);
-        document.getElementById('logoutBtn').classList.toggle('hidden', !logged);
-        document.getElementById('adminStatus').style.display = logged ? 'inline' : 'none';
-        document.getElementById('adminSection').classList.toggle('hidden', !logged);
-        if (logged) renderAdminList();
-    }
-
-    async function loadCloud() {
-        const binId = adminCreds?.binId || DEFAULT_BIN_ID;
-        try {
-            const cached = JSON.parse(localStorage.getItem(CACHE_STORAGE) || '[]');
-            if (Array.isArray(cached) && cached.length) products = cached;
-        } catch (_) {}
-
-        if (binId && !binId.includes('PON_AQUI')) {
-            try {
-                const headers = adminCreds?.masterKey ? { 'X-Master-Key': adminCreds.masterKey } : {};
-                const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(binId)}/latest`, { headers, cache: 'no-store' });
-                if (res.ok) {
-                    const data = await res.json();
-                    const list = data?.record?.products;
-                    if (Array.isArray(list)) {
-                        products = list;
-                        localStorage.setItem(CACHE_STORAGE, JSON.stringify(products));
-                    }
-                }
-            } catch (_) {}
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
         }
-        renderChips();
-        if (adminCreds) renderAdminList();
-        if (products.length) renderProduct(currentProduct || products[0]);
-        else {
-            document.getElementById('resultName').textContent = 'Sin productos';
-            document.getElementById('resultCode').textContent = 'Inicia sesión para agregar';
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
         }
-    }
 
-    async function saveCloud() {
-        const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(adminCreds.binId)}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'X-Master-Key': adminCreds.masterKey },
-            body: JSON.stringify({ products })
-        });
-        if (!res.ok) throw new Error('Error al guardar');
-        localStorage.setItem(CACHE_STORAGE, JSON.stringify(products));
-    }
-
-    async function fetchBcv() {
-        try {
-            const res = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store' });
-            const data = await res.json();
-            const val = parseFloat(data.promedio || data.venta);
-            if (val > 0) {
-                exchangeRate = val;
-                localStorage.setItem(RATE_STORAGE, String(val));
-                document.getElementById('headerRateValue').textContent = fmtBs(exchangeRate);
-                document.getElementById('rateInput').value = exchangeRate.toFixed(2);
-                document.getElementById('rateTimestamp').textContent = 'Act. ' + new Date().toLocaleTimeString('es-VE', { hour:'2-digit', minute:'2-digit' });
-                if (currentProduct) renderProduct(currentProduct);
-            }
-        } catch (_) {}
-    }
-
-    document.getElementById('openLoginBtn').addEventListener('click', () => {
-        document.getElementById('loginError').textContent = '';
-        if (DEFAULT_BIN_ID && !DEFAULT_BIN_ID.includes('PON_AQUI')) document.getElementById('binIdInput').value = DEFAULT_BIN_ID;
-        document.getElementById('loginModal').classList.add('open');
-    });
-    document.getElementById('closeLoginBtn').addEventListener('click', () => document.getElementById('loginModal').classList.remove('open'));
-    document.getElementById('logoutBtn').addEventListener('click', () => applyAdminUI(null));
-
-    document.getElementById('loginForm').addEventListener('submit', async e => {
-        e.preventDefault();
-        const creds = {
-            binId: document.getElementById('binIdInput').value.trim(),
-            masterKey: document.getElementById('masterKeyInput').value.trim()
-        };
-        try {
-            const res = await fetch(`https://api.jsonbin.io/v3/b/${encodeURIComponent(creds.binId)}/latest`, {
-                headers: { 'X-Master-Key': creds.masterKey }
-            });
-            if (!res.ok) { document.getElementById('loginError').textContent = 'Bin ID o clave incorrecta.'; return; }
-            applyAdminUI(creds);
-            document.getElementById('loginModal').classList.remove('open');
-            await loadCloud();
-        } catch (_) {
-            document.getElementById('loginError').textContent = 'Error de red.';
+        /* Contenedor tipo app móvil centrado en escritorio */
+        .app-shell {
+            width: 100%;
+            max-width: 480px;
+            min-height: 100vh;
+            background-color: var(--bg-app);
+            box-shadow: 0 0 32px rgba(15, 23, 42, 0.18);
+            display: flex;
+            flex-direction: column;
+            position: relative;
         }
-    });
 
-    document.getElementById('prodForm').addEventListener('submit', async e => {
-        e.preventDefault();
-        const item = {
-            code: document.getElementById('prodCode').value.trim(),
-            name: document.getElementById('prodName').value.trim(),
-            priceUsd: parseFloat(document.getElementById('prodPrice').value)
-        };
-        const idx = products.findIndex(p => p.code === item.code);
-        if (idx >= 0) products[idx] = item; else products.push(item);
-        try {
-            await saveCloud();
-            document.getElementById('adminMsg').textContent = 'Guardado en la nube.';
-            document.getElementById('prodForm').reset();
-            renderChips(); renderAdminList(); renderProduct(item);
-        } catch (_) {
-            document.getElementById('adminMsg').textContent = 'Error al guardar en JSONBin.';
+        /* =========================================================
+           CABECERA FIJA CON TASA BCV
+           ========================================================= */
+        .app-header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy-blue) 100%);
+            color: #ffffff;
+            padding: 14px 16px 12px;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
         }
-    });
 
-    document.getElementById('clearProdBtn').addEventListener('click', () => document.getElementById('prodForm').reset());
-    document.getElementById('invList').addEventListener('click', async e => {
-        const editCode = e.target.dataset.edit, delCode = e.target.dataset.del;
-        if (editCode) {
-            const p = products.find(x => x.code === editCode);
-            if (p) { document.getElementById('prodCode').value = p.code; document.getElementById('prodName').value = p.name; document.getElementById('prodPrice').value = p.priceUsd; }
+        .header-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
         }
-        if (delCode) {
-            products = products.filter(x => x.code !== delCode);
-            await saveCloud(); renderChips(); renderAdminList();
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
-    });
 
-    document.getElementById('rateForm').addEventListener('submit', e => {
-        e.preventDefault();
-        const val = parseFloat(document.getElementById('rateInput').value);
-        if (val > 0) { exchangeRate = val; localStorage.setItem(RATE_STORAGE, String(val)); document.getElementById('headerRateValue').textContent = fmtBs(exchangeRate); if (currentProduct) renderProduct(currentProduct); }
-    });
-    document.getElementById('syncBcvBtn').addEventListener('click', fetchBcv);
-    document.getElementById('refreshBtn').addEventListener('click', loadCloud);
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            background: rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
 
-    const searchInput = document.getElementById('searchInput'), dropdown = document.getElementById('searchDropdown');
-    searchInput.addEventListener('input', () => {
-        const q = searchInput.value.trim().toLowerCase();
-        if (!q) return dropdown.classList.remove('visible');
-        const matches = products.filter(p => p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q));
-        dropdown.innerHTML = matches.map(p => `<button type="button" class="dropdown-item" data-code="${esc(p.code)}"><span><strong>${esc(p.name)}</strong><br><small>${esc(p.code)}</small></span><strong>${fmtUsd(p.priceUsd)}</strong></button>`).join('');
-        dropdown.classList.add('visible');
-    });
-    dropdown.addEventListener('click', e => {
-        const btn = e.target.closest('[data-code]'); if (!btn) return;
-        const p = products.find(x => x.code === btn.dataset.code);
-        if (p) { renderProduct(p); searchInput.value = p.code; dropdown.classList.remove('visible'); }
-    });
-    document.getElementById('quickChips').addEventListener('click', e => {
-        const btn = e.target.closest('[data-code]'); if (!btn) return;
-        const p = products.find(x => x.code === btn.dataset.code);
-        if (p) renderProduct(p);
-    });
+        .brand h1 {
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
 
-    document.getElementById('toggleScannerBtn').addEventListener('click', async () => {
-        const panel = document.getElementById('scannerPanel');
-        if (isScanning) { try { await scanner.stop(); scanner.clear(); } catch (_) {} isScanning = false; panel.classList.remove('visible'); return; }
-        panel.classList.add('visible'); scanner = new Html5Qrcode('reader');
-        await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 130 } }, async txt => {
-            const code = txt.trim(), found = products.find(p => p.code === code);
-            if (found) renderProduct(found);
-            try { await scanner.stop(); scanner.clear(); } catch (_) {} isScanning = false; panel.classList.remove('visible');
-        }, () => {});
-        isScanning = true;
-    });
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-top: 3px;
+        }
 
-    document.getElementById('adminScanBtn').addEventListener('click', async () => {
-        const panel = document.getElementById('adminReader');
-        if (isAdminScanning) { try { await adminScanner.stop(); adminScanner.clear(); } catch (_) {} isAdminScanning = false; panel.classList.remove('visible'); return; }
-        panel.classList.add('visible'); adminScanner = new Html5Qrcode('adminReader');
-        await adminScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 230, height: 120 } }, async txt => {
-            document.getElementById('prodCode').value = txt.trim();
-            try { await adminScanner.stop(); adminScanner.clear(); } catch (_) {} isAdminScanning = false; panel.classList.remove('visible');
-        }, () => {});
-        isAdminScanning = true;
-    });
+        .status-badge.online {
+            background-color: rgba(16, 185, 129, 0.25);
+            color: #a7f3d0;
+        }
 
-    const savedRate = parseFloat(localStorage.getItem(RATE_STORAGE));
-    if (savedRate > 0) exchangeRate = savedRate;
-    document.getElementById('headerRateValue').textContent = fmtBs(exchangeRate);
-    document.getElementById('rateInput').value = exchangeRate.toFixed(2);
-    try { const c = JSON.parse(localStorage.getItem(KEY_STORAGE) || 'null'); if (c?.binId && c?.masterKey) applyAdminUI(c); } catch (_) {}
-    loadCloud(); fetchBcv();
-})();
-</script>
-</body>
-</html>
+        .status-badge.manual {
+            background-color: rgba(245, 158, 11, 0.25);
+            color: #fde68a;
+        }
+
+        .status-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background-color: currentColor;
+        }
+
+        .rate-display-box {
+            text-align: right;
+            flex-shrink: 0;
+        }
+
+        .rate-display-label {
+            display: block;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #bfdbfe;
+            font-weight: 700;
+        }
+
+        .rate-display-value {
+            font-size: 17px;
+            font-weight: 800;
+            color: #fcd34d;
+            line-height: 1.2;
+        }
+
+        .rate-meta {
+            display: block;
+            font-size: 10px;
+            color: #cbd5e1;
+            margin-top: 1px;
+        }
+
+        .rate-form {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 6px;
+            border-radius: 12px;
+        }
+
+        .rate-prefix {
+            font-size: 12px;
+            font-weight: 700;
+            color: #dbeafe;
+            padding-left: 4px;
+            white-space: nowrap;
+        }
+
+        .rate-input {
+            width: 100%;
+            min-width: 0;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+            background: #ffffff;
+            outline: none;
+        }
+
+        .btn-header {
+            border: none;
+            border-radius: 8px;
+            padding: 8px 11px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+            transition: transform 0.12s ease, opacity 0.15s ease;
+        }
+
+        .btn-header:active {
+            transform: scale(0.95);
+        }
+
+        .btn-save-rate {
+            background-color: #fbbf24;
+            color: #0f172a;
+        }
+
+        .btn-bcv {
+            background-color: #10b981;
+            color: #ffffff;
+        }
+
+        .btn-bcv:disabled {
+            opacity: 0.65;
+            cursor: wait;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .spinning {
+            animation: spin 0.9s linear infinite;
+        }
+
+        /* =========================================================
+           CONTENIDO PRINCIPAL Y PESTAÑAS
+           ========================================================= */
+        .app-main {
+            flex: 1;
+            padding: 16px 14px 92px;
+        }
+
+        .tab-panel {
+            display: none;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .tab-panel.active {
+            display: flex;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        /* Botón principal de escaneo */
+        .btn-scan-main {
+            width: 100%;
+            border: none;
+            border-radius: 14px;
+            padding: 16px 18px;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+
+        .btn-scan-main:active {
+            transform: scale(0.98);
+        }
+
+        .btn-scan-main.scanning {
+            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+            box-shadow: 0 6px 16px rgba(220, 38, 38, 0.3);
+        }
+
+        /* Panel del escáner */
+        .scanner-panel {
+            display: none;
+            background-color: #0f172a;
+            border-radius: 14px;
+            padding: 10px;
+            color: #ffffff;
+            margin-top: 12px;
+        }
+
+        .scanner-panel.visible {
+            display: block;
+        }
+
+        .scanner-panel p {
+            text-align: center;
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-top: 8px;
+        }
+
+        #reader, #invReader {
+            width: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        /* Alerta amigable de cámara */
+        .alert-box {
+            display: none;
+            margin-top: 12px;
+            background-color: var(--amber-bg);
+            border: 1px solid #fcd34d;
+            color: var(--amber-text);
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+
+        .alert-box.visible {
+            display: block;
+        }
+
+        .alert-box strong {
+            display: block;
+            margin-bottom: 4px;
+            font-size: 13px;
+        }
+
+        /* Buscador manual */
+        .search-wrap {
+            position: relative;
+        }
+
+        .search-input-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 2px solid var(--border-color);
+            border-radius: 12px;
+            padding: 4px 10px;
+            background: #f8fafc;
+            transition: border-color 0.15s ease;
+        }
+
+        .search-input-box:focus-within {
+            border-color: var(--primary);
+            background: #ffffff;
+        }
+
+        .search-input {
+            width: 100%;
+            border: none;
+            background: transparent;
+            padding: 10px 4px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-main);
+            outline: none;
+        }
+
+        .btn-clear {
+            display: none;
+            border: none;
+            background: #e2e8f0;
+            color: #334155;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .btn-clear.visible {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .search-dropdown {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            z-index: 30;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        .search-dropdown.visible {
+            display: block;
+        }
+
+        .dropdown-item {
+            width: 100%;
+            text-align: left;
+            border: none;
+            border-bottom: 1px solid #f1f5f9;
+            background: #ffffff;
+            padding: 11px 14px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dropdown-item:last-child {
+            border-bottom: none;
+        }
+
+        .dropdown-item:hover, .dropdown-item:active {
+            background-color: #eff6ff;
+        }
+
+        .dropdown-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .dropdown-code {
+            font-size: 11.5px;
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+
+        .dropdown-price {
+            font-size: 14px;
+            font-weight: 800;
+            color: var(--emerald);
+            white-space: nowrap;
+        }
+
+        /* Tarjeta de resultado de precio */
+        .result-card {
+            border: 2px solid #bfdbfe;
+            background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+            box-shadow: var(--shadow-md);
+            text-align: center;
+        }
+
+        .result-card.not-found {
+            border-color: #fecaca;
+            background: #fef2f2;
+        }
+
+        .result-label {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--primary);
+            background: #dbeafe;
+            padding: 3px 10px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+
+        .result-name {
+            font-size: 21px;
+            font-weight: 800;
+            color: var(--text-main);
+            line-height: 1.25;
+            margin-bottom: 4px;
+        }
+
+        .result-code {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            margin-bottom: 16px;
+        }
+
+        .price-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .price-box {
+            border-radius: 14px;
+            padding: 14px 10px;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+        }
+
+        .price-box.usd {
+            border-color: #a7f3d0;
+            background-color: #ecfdf5;
+        }
+
+        .price-box.bs {
+            border-color: #bfdbfe;
+            background-color: #eff6ff;
+        }
+
+        .price-box-title {
+            display: block;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 4px;
+        }
+
+        .price-box.usd .price-box-title {
+            color: var(--emerald-dark);
+        }
+
+        .price-box.bs .price-box-title {
+            color: #1e40af;
+        }
+
+        .price-value-usd {
+            font-size: 28px;
+            font-weight: 900;
+            color: var(--emerald);
+            line-height: 1.1;
+            word-break: break-word;
+        }
+
+        .price-value-bs {
+            font-size: 24px;
+            font-weight: 900;
+            color: #1d4ed8;
+            line-height: 1.1;
+            word-break: break-word;
+        }
+
+        /* Chips de acceso rápido */
+        .section-title {
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+
+        .chips-wrap {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .chip-btn {
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: var(--text-main);
+            border-radius: 999px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .chip-btn:hover, .chip-btn:active {
+            background: #eff6ff;
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* =========================================================
+           PESTAÑA INVENTARIO
+           ========================================================= */
+        .form-title {
+            font-size: 16px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 12px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 5px;
+        }
+
+        .form-row-scan {
+            display: flex;
+            gap: 8px;
+        }
+
+        .form-input {
+            width: 100%;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-main);
+            background: #ffffff;
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+
+        .btn-mini-scan {
+            border: none;
+            border-radius: 10px;
+            padding: 0 14px;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .btn-primary {
+            flex: 1;
+            border: none;
+            border-radius: 10px;
+            padding: 12px;
+            background: var(--emerald);
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .btn-secondary {
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 12px 14px;
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .inventory-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .inv-item {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 12px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .inv-info {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .inv-name {
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--text-main);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .inv-code {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            margin: 2px 0 5px;
+        }
+
+        .inv-prices {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .badge-usd {
+            font-size: 13px;
+            font-weight: 800;
+            color: var(--emerald-dark);
+            background: var(--emerald-light);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .badge-bs {
+            font-size: 13px;
+            font-weight: 800;
+            color: #1e40af;
+            background: #dbeafe;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        .inv-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .btn-icon-action {
+            border: none;
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .btn-edit {
+            background: #eff6ff;
+            color: #1d4ed8;
+        }
+
+        .btn-delete {
+            background: var(--danger-bg);
+            color: var(--danger);
+        }
+
+  
