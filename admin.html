@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Verificador de Precios BCV — Admin</title>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+    <script src="./supabase-config.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #e2e8f0; color: #0f172a; display: flex; justify-content: center; padding: 16px; }
+        .shell { width: 100%; max-width: 480px; background: #f8fafc; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 28px rgba(15,23,42,0.16); }
+        header { background: linear-gradient(135deg, #0f172a, #1e3a8a); color: #fff; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .main { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+        .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px; }
+        label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+        input { width: 100%; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px; font-size: 14px; margin-bottom: 10px; }
+        .row { display: flex; gap: 8px; }
+        button { border: none; border-radius: 10px; padding: 11px 14px; font-weight: 800; cursor: pointer; }
+        .btn-primary { background: #059669; color: #fff; flex: 1; }
+        .btn-blue { background: #2563eb; color: #fff; }
+        .btn-ghost { background: #e2e8f0; color: #0f172a; }
+        .btn-danger { background: #fee2e2; color: #dc2626; padding: 7px 10px; font-size: 12px; }
+        .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+        .hidden { display: none; }
+        #reader { margin-bottom: 10px; border-radius: 10px; overflow: hidden; }
+        .msg { font-size: 12.5px; color: #047857; font-weight: 700; margin-top: 6px; }
+    </style>
+</head>
+<body>
+<div class="shell">
+    <header>
+        <div><strong>Panel Admin · Precios BCV</strong><div id="userEmail" style="font-size:11px;color:#bfdbfe;">Sin sesión</div></div>
+        <button id="logoutBtn" class="btn-ghost hidden" type="button">Salir</button>
+    </header>
+    <div class="main">
+        <div id="loginCard" class="card">
+            <h3 style="margin-bottom:10px;">Iniciar sesión (Administrador)</h3>
+            <form id="loginForm">
+                <label for="email">Correo</label><input id="email" type="email" required>
+                <label for="password">Contraseña</label><input id="password" type="password" required>
+                <button class="btn-blue" style="width:100%;" type="submit">Entrar</button>
+            </form>
+            <div id="loginMsg" class="msg" style="color:#dc2626;"></div>
+        </div>
+
+        <div id="adminPanel" class="hidden">
+            <div class="card">
+                <h3 id="formTitle" style="margin-bottom:10px;">Agregar / actualizar producto</h3>
+                <div id="reader" class="hidden"></div>
+                <form id="prodForm">
+                    <label for="code">Código de barras</label>
+                    <div class="row" style="align-items:flex-start;">
+                        <input id="code" type="text" required placeholder="Ej. 7591000100101">
+                        <button id="scanBtn" class="btn-ghost" type="button">Leer</button>
+                    </div>
+                    <label for="name">Nombre</label><input id="name" type="text" required placeholder="Ej. Harina PAN 1kg">
+                    <label for="price">Precio USD</label><input id="price" type="number" step="0.01" min="0.01" required placeholder="Ej. 1.25">
+                    <div class="row">
+                        <button class="btn-primary" type="submit">Guardar en nube</button>
+                        <button id="clearBtn" class="btn-ghost" type="button">Limpiar</button>
+                    </div>
+                </form>
+                <div id="adminMsg" class="msg"></div>
+            </div>
+
+            <div class="card">
+                <h3 style="margin-bottom:8px;">Inventario en nube (<span id="count">0</span>)</h3>
+                <div id="list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+    const { url: SB_URL, anonKey: SB_KEY } = window.APP_SUPABASE || {};
+    const SESSION_KEY = 'vpbcv_sb_session_v1';
+    let session = null, products = [], scanner = null, scanning = false;
+
+    const headers = (extra = {}) => ({
+        apikey: SB_KEY,
+        Authorization: `Bearer ${session?.access_token || SB_KEY}`,
+        'Content-Type': 'application/json',
+        ...extra
+    });
+
+    function setSession(s) {
+        session = s;
+        if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+        else localStorage.removeItem(SESSION_KEY);
+        const logged = Boolean(s?.access_token);
+        document.getElementById('loginCard').classList.toggle('hidden', logged);
+        document.getElementById('adminPanel').classList.toggle('hidden', !logged);
+        document.getElementById('logoutBtn').classList.toggle('hidden', !logged);
+        document.getElementById('userEmail').textContent = s?.user?.email || 'Sin sesión';
+        if (logged) loadList();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const email = document.getElementById('email').value.trim();
+        const password = document.getElementById('password').value;
+        const res = await fetch(`${SB_URL}/auth/v1/token?grant_type=password`, {
+            method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) { document.getElementById('loginMsg').textContent = data.error_description || 'Credenciales inválidas'; return; }
+        setSession(data);
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', () => setSession(null));
+
+    async function loadList() {
+        const res = await fetch(`${SB_URL}/rest/v1/products?select=code,name,price_usd&order=name.asc`, { headers: headers() });
+        products = res.ok ? await res.json() : [];
+        document.getElementById('count').textContent = products.length;
+        document.getElementById('list').innerHTML = products.map(p => `
+            <div class="item">
+                <div><b>${p.name}</b><br><small>${p.code} · $${Number(p.price_usd).toFixed(2)}</small></div>
+                <div class="row">
+                    <button class="btn-ghost" style="padding:7px 10px;font-size:12px;" data-edit="${p.code}">Editar</button>
+                    <button class="btn-danger" data-del="${p.code}">Borrar</button>
+                </div>
+            </div>`).join('');
+    }
+
+    document.getElementById('prodForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const payload = [{
+            code: document.getElementById('code').value.trim(),
+            name: document.getElementById('name').value.trim(),
+            price_usd: parseFloat(document.getElementById('price').value),
+            updated_at: new Date().toISOString()
+        }];
+        const res = await fetch(`${SB_URL}/rest/v1/products?on_conflict=code`, {
+            method: 'POST', headers: headers({ Prefer: 'resolution=merge-duplicates,return=representation' }),
+            body: JSON.stringify(payload)
+        });
+        document.getElementById('adminMsg').textContent = res.ok ? 'Guardado en Supabase.' : 'Error al guardar (verifica sesión/políticas).';
+        if (res.ok) { document.getElementById('prodForm').reset(); loadList(); }
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => document.getElementById('prodForm').reset());
+
+    document.getElementById('list').addEventListener('click', async e => {
+        const editCode = e.target.dataset.edit;
+        const delCode = e.target.dataset.del;
+        if (editCode) {
+            const p = products.find(x => x.code === editCode);
+            if (!p) return;
+            document.getElementById('code').value = p.code;
+            document.getElementById('name').value = p.name;
+            document.getElementById('price').value = Number(p.price_usd).toFixed(2);
+        }
+        if (delCode) {
+            const res = await fetch(`${SB_URL}/rest/v1/products?code=eq.${encodeURIComponent(delCode)}`, {
+                method: 'DELETE', headers: headers()
+            });
+            if (res.ok) { document.getElementById('adminMsg').textContent = 'Eliminado.'; loadList(); }
+        }
+    });
+
+    document.getElementById('scanBtn').addEventListener('click', async () => {
+        const reader = document.getElementById('reader');
+        if (scanning) { try { await scanner.stop(); scanner.clear(); } catch (_) {} scanning = false; reader.classList.add('hidden'); return; }
+        reader.classList.remove('hidden');
+        scanner = new Html5Qrcode('reader');
+        await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 230, height: 120 } }, async txt => {
+            document.getElementById('code').value = txt.trim();
+            try { await scanner.stop(); scanner.clear(); } catch (_) {}
+            scanning = false; reader.classList.add('hidden');
+        }, () => {});
+        scanning = true;
+    });
+
+    try { const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); if (s?.access_token) setSession(s); } catch (_) {}
+})();
+</script>
+</body>
+</html>
